@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>مرقاب البيئي | Mirqab Eco-AI</title>
+<meta name="claude:search" content="نموذج أولي تفاعلي لمنصة رصد بيئي في منطقة الباحة يجمع صور Sentinel-2 وبلاغات الميدان مع فرز بالذكاء الاصطناعي. يضم سبع شاشات: الاستقبال، البلاغ، الفرز، لوحة المناوب، التفاصيل، الإنذار المبكر، والإغلاق. واجهة داكنة بنمط غرفة قيادة.">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/htm@3.1.1/dist/htm.umd.js"></script>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{background:#0B132B;color:#E2E8F0;font-family:Tahoma,"Segoe UI",system-ui,sans-serif;margin:0}
+.card{background:#0F172A;border:1px solid #1E293B;border-radius:14px;padding:14px}
+.btn{border-radius:10px;padding:9px 14px;font-weight:700;font-size:14px;cursor:pointer;border:0}
+.pulse{animation:p 1.6s infinite}@keyframes p{50%{opacity:.35}}
+input,select,textarea{background:#0B132B;border:1px solid #334155;border-radius:8px;padding:8px;color:#E2E8F0;width:100%;font-size:14px}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+const {useState,useRef}=React;
+const h=(t,p,...c)=>React.createElement(t,p&&p.class?{...p,className:p.class,class:undefined}:p,...c);
+const html=htm.bind(h);
+const CAT={veg:'تدهور الغطاء النباتي',waste:'تراكم مخلفات وتشوه بصري',fire:'جفاف ومؤشر حرائق',water:'تلوث مجرى مائي'};
+const AUTH={veg:'فرق التشجير والغطاء النباتي',waste:'فرق النظافة والرقابة البيئية',fire:'الدفاع المدني',water:'فرق النظافة والرقابة البيئية'};
+const AUTHS=['فرق التشجير والغطاء النباتي','فرق النظافة والرقابة البيئية','الدفاع المدني'];
+const SEVC={'حرجة':'#EF4444','عالية':'#F97316','متوسطة':'#F59E0B','منخفضة':'#10B981'};
+const STAT={new:'جديد',dispatched:'قيد المعالجة',arrived:'الفريق بالموقع',closed:'مغلق'};
+const SRC={sat:'🛰️ رصد فضائي',cit:'👥 بلاغ جمهور',ins:'🧭 مراقب/فريق'};
+const LOCS=[{n:'غابة رغدان',lat:19.8801,lng:41.4412},{n:'وادي تربة',lat:19.7712,lng:41.5833},{n:'بلجرشي',lat:19.8586,lng:41.5586},{n:'المندق',lat:20.1667,lng:41.2833}];
+const SAMPLES=[
+ {k:'s1',t:'مخلفات صلبة قرب مجرى',cat:'water',loc:1,d:'تراكم مخلفات بلاستيكية وزيوت بجانب مجرى الوادي وتلوث واضح للمياه'},
+ {k:'s2',t:'تراجع غطاء نباتي وجفاف',cat:'fire',loc:0,d:'جفاف واسع في الأشجار والأعشاب مع خطر حريق عاجل في الغابة'},
+ {k:'s3',t:'تشوه بصري وتراكم أنقاض',cat:'waste',loc:3,d:'أنقاض بناء مكدسة على جانب الطريق'}];
+const now=()=>new Date().toLocaleTimeString('ar-SA',{hour:'2-digit',minute:'2-digit'});
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const mk=(id,src,cat,loc,sev,st,dups,extra={})=>({id,src,cat,loc:LOCS[loc].n,lat:LOCS[loc].lat+(id%5)*0.0012,lng:LOCS[loc].lng+(id%3)*0.001,sev,conf:88+id%9,auth:AUTH[cat],area:600+id*7%3000,
+ summary:'رصد '+CAT[cat]+' في '+LOCS[loc].n+' بمساحة تقديرية '+(600+id*7%3000)+' م².\nالإلحاح: '+(sev==='حرجة'?'خطر تفاقم سريع يتطلب تدخلاً خلال ساعات.':'مؤشرات متوسطة تتطلب جدولة معالجة.'),
+ status:st,dups,desc:'',img:['s1','s2','s3'][id%3],time:'0'+(id%9)+':1'+(id%6),mergedInto:null,
+ log:[{t:'0'+(id%9)+':1'+(id%6),x:'رصد وفرز بالذكاء الاصطناعي'}],...extra});
+const SEED=[
+ mk(4075,'sat','veg',0,'عالية','dispatched',2,{log:[{t:'06:10',x:'رصد وفرز بالذكاء الاصطناعي'},{t:'06:40',x:'توجيه الفريق المختص'}]}),
+ mk(4076,'cit','waste',0,'منخفضة','closed',0,{log:[{t:'05:00',x:'رصد وفرز بالذكاء الاصطناعي'},{t:'05:20',x:'توجيه الفريق المختص'},{t:'06:05',x:'وصول الفريق للموقع'},{t:'07:00',x:'إتمام المعالجة والتوثيق'}]}),
+ mk(4078,'cit','water',1,'حرجة','new',1),
+ mk(4079,'ins','waste',3,'متوسطة','arrived',0,{log:[{t:'07:05',x:'رصد وفرز بالذكاء الاصطناعي'},{t:'07:20',x:'توجيه الفريق المختص'},{t:'08:00',x:'وصول الفريق للموقع'}]}),
+ mk(4080,'cit','fire',2,'عالية','new',0),
+ mk(4081,'sat','fire',3,'حرجة','new',3)];
+const SECT=[{n:'غابة رغدان',b:.62,c:.41,m0:.35,m1:.18},{n:'وادي تربة',b:.55,c:.47,m0:.4,m1:.31},{n:'بلجرشي',b:.48,c:.30,m0:.33,m1:.15},{n:'المندق',b:.40,c:.36,m0:.28,m1:.22}];
+
+function triage(f,list){
+ const txt=f.desc||'';let sc={fire:3,water:2.6,veg:2,waste:1.5}[f.cat];
+ ['حريق','جاف','جفاف','نفوق','سام','واسع','كبير','عاجل','زيوت'].forEach(k=>{if(txt.includes(k))sc+=.6});
+ const hasImg=!!f.img;const clear=!f.file||f.file.size>20000;
+ const hash=(txt.length*37+Math.round(f.lat*1000))%100;
+ const conf=Math.max(61,Math.min(97,(hasImg?(clear?86:74):72)+hash%12));
+ const sev=sc>=3.4?'حرجة':sc>=2.7?'عالية':sc>=2?'متوسطة':'منخفضة';
+ const area=300+hash*45;
+ const dup=list.find(r=>!r.mergedInto&&r.status!=='closed'&&r.cat===f.cat&&Math.abs(r.lat-f.lat)<.012&&Math.abs(r.lng-f.lng)<.012);
+ const id=Math.max(...list.map(r=>r.id))+1;
+ return {id,src:'cit',cat:f.cat,loc:LOCS[f.loc].n,lat:f.lat,lng:f.lng,sev,conf,auth:AUTH[f.cat],area,
+  summary:'تم تصنيف الحالة: '+CAT[f.cat]+' بمساحة متأثرة تقديرية ≈ '+area+' م².\nسبب الإلحاح: '+(sev==='حرجة'||sev==='عالية'?'مؤشرات تفاقم سريع وقرب من موارد حساسة.':'تأثير محدود يمكن جدولته ضمن الدورة الاعتيادية.'),
+  status:'new',dups:0,desc:txt,img:f.img||'s'+(1+hash%3),clarity:!hasImg?'لا توجد صورة':clear?'الصورة واضحة ✓':'وضوح منخفض ⚠',time:now(),mergedInto:dup?dup.id:null,log:[{t:now(),x:'رصد وفرز بالذكاء الاصطناعي'}]};
+}
+
+function Scene({k}){
+ const sky=<rect width="200" height="120" fill={k==='s2'?'#78350F':'#1E3A5F'} opacity=".5"/>;
+ return html`<svg viewBox="0 0 200 120" class="w-full rounded-lg">${sky}
+ <path d="M0 80 Q50 55 100 75 T200 70 V120 H0Z" fill=${k==='s2'?'#92400E':'#14532D'}/>
+ ${k==='s1'&&html`<g><path d="M0 100 Q60 85 120 100 T200 95 V110 H0Z" fill="#0EA5E9" opacity=".7"/>${[0,1,2,3,4,5].map(i=>html`<rect key=${i} x=${30+i*22} y=${84+i%2*6} width="12" height="9" fill="#94A3B8" transform=${'rotate('+(i*13)+' '+(36+i*22)+' 90)'}/>`)}</g>`}
+ ${k==='s2'&&html`<g>${[0,1,2,3,4].map(i=>html`<g key=${i}><rect x=${25+i*38} y="68" width="3" height="20" fill="#451A03"/><circle cx=${26+i*38} cy="64" r="9" fill="#A16207"/></g>`)}</g>`}
+ ${k==='s3'&&html`<g>${[0,1,2,3,4,5,6].map(i=>html`<polygon key=${i} points=${(20+i*24)+',100 '+(34+i*24)+',80 '+(48+i*24)+',100'} fill="#64748B"/>`)}<rect x="0" y="100" width="200" height="8" fill="#334155"/></g>`}
+ </svg>`;
+}
+function Img({r,cls}){return r.img&&r.img.startsWith('blob:')?html`<img src=${r.img} class=${'w-full rounded-lg object-cover '+(cls||'')} style=${{maxHeight:140}}/>`:html`<${Scene} k=${r.img}/>`}
+function Sat({v,seed}){
+ return html`<svg viewBox="0 0 200 120" class="w-full rounded-lg">${Array.from({length:48}).map((_,i)=>{
+  const n=((i*7919+seed*131)%100)/100-.5;const q=Math.max(0,Math.min(1,v+n*.25));
+  return html`<rect key=${i} x=${(i%8)*25} y=${Math.floor(i/8)*20} width="25" height="20" fill=${'hsl('+(15+q*115)+',65%,'+(22+q*18)+'%)'}/>`})}</svg>`;
+}
+const Badge=({c,children})=>html`<span class="text-xs font-bold rounded-full px-2 py-0.5" style=${{background:c+'33',color:c,border:'1px solid '+c}}>${children}</span>`;
+
+function App(){
+ const [reports,setReports]=useState(SEED);const rr=useRef(SEED);
+ const [scr,setScr]=useState(1);const [sel,setSel]=useState(4078);const [last,setLast]=useState(null);
+ const blank={img:null,file:null,cat:'veg',desc:'',loc:0,lat:LOCS[0].lat,lng:LOCS[0].lng};
+ const [f,setF]=useState(blank);const [t,setT]=useState(0);const [demo,setDemo]=useState('');
+ const [after,setAfter]=useState(null);const [missions,setMissions]=useState([]);
+ const save=a=>{rr.current=a;setReports(a)};
+ const upd=(id,fn)=>save(rr.current.map(r=>r.id===id?fn(r):r));
+ const submit=ff=>{
+  const r=triage(ff,rr.current);let a=[...rr.current,r];
+  if(r.mergedInto)a=a.map(x=>x.id===r.mergedInto?{...x,dups:x.dups+1,log:[...x.log,{t:now(),x:'دمج بلاغ مكرر #'+r.id}]}:x);
+  save(a);setLast(r.id);setSel(r.mergedInto||r.id);return r;};
+ const dispatch=(id,auth)=>upd(id,r=>({...r,auth,status:'dispatched',log:[...r.log,{t:now(),x:'توجيه الفريق المختص: '+auth}]}));
+ const arrive=id=>upd(id,r=>({...r,status:'arrived',log:[...r.log,{t:now(),x:'وصول الفريق للموقع'}]}));
+ const close=(id,img)=>upd(id,r=>({...r,status:'closed',after:img,log:[...r.log,{t:now(),x:'إتمام المعالجة والتوثيق بصورة'}]}));
+ const live=reports.filter(r=>!r.mergedInto);
+ const K={tot:reports.length,crit:live.filter(r=>r.sev==='حرجة'&&r.status!=='closed').length,prog:live.filter(r=>r.status==='dispatched'||r.status==='arrived').length,done:live.filter(r=>r.status==='closed').length};
+ const cur=reports.find(r=>r.id===sel)||live[0];
+ const queue=live.filter(r=>r.status!=='closed').sort((a,b)=>Object.keys(SEVC).indexOf(a.sev)-Object.keys(SEVC).indexOf(b.sev)||b.dups-a.dups);
+ const pick=(s)=>setF({...f,img:s.k,file:null,cat:s.cat,desc:s.d,loc:s.loc,lat:LOCS[s.loc].lat+.0015,lng:LOCS[s.loc].lng+.001});
+ const go=(n)=>setScr(n);
+ async function runDemo(){
+  const s=SAMPLES[0];setDemo('1/7 مصادر الرصد');go(1);await sleep(2200);
+  const ff={...blank,img:s.k,cat:s.cat,desc:s.d,loc:s.loc,lat:LOCS[1].lat+.0015,lng:LOCS[1].lng+.001};setF(ff);
+  setDemo('2/7 تعبئة البلاغ من عينة');go(2);await sleep(2200);
+  const r=submit(ff);setDemo('3/7 فرز فوري ودمج مكرر');go(3);await sleep(2800);
+  setDemo('4/7 لوحة المناوب');go(4);await sleep(2500);
+  setDemo('5/7 النبذة الذكية والتوجيه');go(5);await sleep(1800);const id=r.mergedInto||r.id;dispatch(id,AUTH[ff.cat]);await sleep(1800);
+  setDemo('6/7 الإنذار المبكر الفضائي');go(6);await sleep(2800);
+  setDemo('7/7 المتابعة والإغلاق');go(7);await sleep(1500);arrive(id);await sleep(1500);close(id,null);await sleep(1500);setDemo('');
+ }
+ const TABS=['مصادر الرصد','تقديم بلاغ','نتيجة الفرز','لوحة المناوب','تفاصيل البلاغ','الإنذار المبكر','المتابعة والإغلاق'];
+ const Sel=()=>html`<select value=${cur&&cur.id} onChange=${e=>setSel(+e.target.value)} class="mb-3">${live.map(r=>html`<option key=${r.id} value=${r.id}>${'#'+r.id+' — '+CAT[r.cat]+' — '+r.loc}</option>`)}</select>`;
+
+ const feed=[...reports].sort((a,b)=>b.id-a.id);
+ return html`<div class="min-h-screen" style=${{background:'#0B132B'}}>
+ <div class="sticky top-0 z-20 border-b border-slate-800" style=${{background:'#0F172A',paddingTop:'env(safe-area-inset-top,0px)'}}>
+  <div class="flex items-center justify-between gap-2 px-3 py-2 flex-wrap">
+   <div class="font-black text-lg" style=${{color:'#10B981'}}>🛰️ مرقاب البيئي <span class="text-xs text-slate-400 font-normal">| Mirqab Eco-AI</span></div>
+   <button class="btn" disabled=${!!demo} onClick=${runDemo} style=${{background:'#10B981',color:'#052e1c',opacity:demo?.6:1}}>${demo?'▶ '+demo:'وضع العرض السريع للجنة التحكيم'}</button>
+  </div>
+  <div class="flex gap-1 overflow-x-auto px-2 pb-2">${TABS.map((x,i)=>html`<button key=${i} onClick=${()=>go(i+1)} class="btn whitespace-nowrap" style=${{background:scr===i+1?'#10B981':'#1E293B',color:scr===i+1?'#052e1c':'#CBD5E1',padding:'6px 10px',fontSize:13}}>${i+1}. ${x}</button>`)}</div>
+ </div>
+ <div class="max-w-5xl mx-auto p-3 space-y-3">
+
+ ${scr===1&&html`<div class="space-y-3">
+  <div class="grid sm:grid-cols-3 gap-3">
+   ${[['🛰️','رصد فضائي مستمر','Sentinel-2 · NDVI وحرارة/رطوبة','#10B981'],['👥','بلاغات الجمهور الميدانية','استقبال مباشر','#F59E0B'],['🧭','رصد المراقبين والفرق','موثق GeoJSON','#38BDF8']].map(([i,a,b,c])=>html`<div key=${a} class="card" style=${{borderColor:c}}><div class="text-2xl">${i}</div><div class="font-bold mt-1">${a}</div><div class="text-xs text-slate-400">${b}</div><div class="mt-2"><${Badge} c=${c}>نشط <span class="pulse">●</span><//></div></div>`)}
+  </div>
+  <div class="card"><div class="font-bold mb-2">التغذية الموحدة للبلاغات</div>
+   <div class="space-y-2">${feed.map(r=>html`<div key=${r.id} onClick=${()=>{setSel(r.mergedInto||r.id);go(5)}} class="flex flex-wrap items-center gap-2 text-sm rounded-lg p-2 cursor-pointer" style=${{background:'#0B132B'}}>
+    <b>#${r.id}</b><span>${SRC[r.src]}</span><span>${CAT[r.cat]}</span><span class="text-slate-400 text-xs" dir="ltr">${r.lat.toFixed(4)}, ${r.lng.toFixed(4)}</span><span class="text-slate-400 text-xs">${r.time}</span>
+    <${Badge} c=${SEVC[r.sev]}>${r.sev}<//>${r.mergedInto?html`<${Badge} c="#38BDF8">مدمج في #${r.mergedInto}<//>`:html`<${Badge} c="#94A3B8">${STAT[r.status]}<//>`}</div>`)}</div></div></div>`}
+
+ ${scr===2&&html`<div class="card space-y-3">
+  <div class="font-bold">تقديم البلاغ الميداني</div>
+  <div class="grid grid-cols-3 gap-2">${SAMPLES.map(s=>html`<button key=${s.k} onClick=${()=>pick(s)} class="rounded-xl p-1 text-xs" style=${{border:'2px solid '+(f.img===s.k?'#10B981':'#1E293B'),background:'#0B132B',color:'#CBD5E1'}}><${Scene} k=${s.k}/>${s.t}</button>`)}</div>
+  <div class="flex items-center gap-2 flex-wrap"><input type="file" accept="image/*" onChange=${e=>{const fl=e.target.files[0];if(fl)setF({...f,img:URL.createObjectURL(fl),file:fl})}}/>
+   ${f.img&&f.img.startsWith('blob:')&&html`<img src=${f.img} class="rounded-lg" style=${{height:70}}/>`}</div>
+  <div class="flex gap-2 flex-wrap">${LOCS.map((l,i)=>html`<button key=${i} class="btn" onClick=${()=>setF({...f,loc:i,lat:l.lat,lng:l.lng})} style=${{background:f.loc===i?'#10B981':'#1E293B',color:f.loc===i?'#052e1c':'#CBD5E1',padding:'5px 10px'}}>📍 ${l.n}</button>`)}</div>
+  <div class="grid grid-cols-2 gap-2" dir="ltr"><input value=${f.lat.toFixed(5)} onChange=${e=>setF({...f,lat:+e.target.value||f.lat})}/><input value=${f.lng.toFixed(5)} onChange=${e=>setF({...f,lng:+e.target.value||f.lng})}/></div>
+  <select value=${f.cat} onChange=${e=>setF({...f,cat:e.target.value})}>${Object.entries(CAT).map(([k,v])=>html`<option key=${k} value=${k}>${v}</option>`)}</select>
+  <textarea rows="3" placeholder="وصف مختصر للمشكلة..." value=${f.desc} onChange=${e=>setF({...f,desc:e.target.value})}></textarea>
+  <button class="btn w-full" style=${{background:'#EF4444',color:'#fff'}} onClick=${()=>{submit(f);go(3)}}>إرسال البلاغ فوراً</button></div>`}
+
+ ${scr===3&&(()=>{const r=reports.find(x=>x.id===last);return !r?html`<div class="card text-center text-slate-400">لا يوجد بلاغ جديد بعد. أرسل بلاغاً من الشاشة 2.</div>`:html`<div class="card space-y-3">
+  <div class="flex items-center justify-between flex-wrap gap-2"><div class="text-xl font-black">رقم المرجع <span style=${{color:'#10B981'}}>#${r.id}</span></div>
+   ${r.mergedInto?html`<${Badge} c="#38BDF8">🔗 تم الدمج مع البلاغ #${r.mergedInto} (تكرار مكاني)<//>`:html`<${Badge} c="#10B981">بلاغ جديد — لا تكرار<//>`}</div>
+  <div class="grid grid-cols-2 gap-2 text-sm">
+   <div class="card">التصنيف<div class="font-bold">${CAT[r.cat]}</div></div>
+   <div class="card">الثقة<div class="font-bold text-xl" style=${{color:'#10B981'}}>${r.conf}%</div></div>
+   <div class="card">الخطورة<div class="font-bold" style=${{color:SEVC[r.sev]}}>${r.sev}</div></div>
+   <div class="card">الجهة المقترحة<div class="font-bold">${r.auth}</div></div></div>
+  <div class="text-sm text-slate-400">فحص الصورة: ${r.clarity} · الموقع: ${r.loc}</div>
+  <div class="whitespace-pre-line text-sm rounded-lg p-3" style=${{background:'#10B98115',border:'1px solid #10B98155'}}>${r.summary}</div>
+  <button class="btn w-full" style=${{background:'#10B981',color:'#052e1c'}} onClick=${()=>{setSel(r.mergedInto||r.id);go(4)}}>عرض الحالة في لوحة المناوب</button></div>`})()}
+
+ ${scr===4&&html`<div class="space-y-3">
+  <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">${[['إجمالي البلاغات',K.tot,'#38BDF8'],['حالات حرجة',K.crit,'#EF4444'],['قيد المعالجة',K.prog,'#F59E0B'],['تم الإغلاق',K.done,'#10B981']].map(([a,b,c])=>html`<div key=${a} class="card text-center"><div class="text-3xl font-black" style=${{color:c}}>${b}</div><div class="text-xs text-slate-400">${a}</div></div>`)}</div>
+  <div class="grid md:grid-cols-2 gap-3">
+   <div class="card"><div class="font-bold mb-2">خريطة النقاط الساخنة — الباحة</div>
+    <svg viewBox="0 0 400 260" class="w-full rounded-lg" style=${{background:'#0B132B'}}>
+     ${[0,1,2,3].map(i=>html`<line key=${'a'+i} x1="0" x2="400" y1=${i*65} y2=${i*65} stroke="#1E293B"/>`)}${[0,1,2,3].map(i=>html`<line key=${'b'+i} y1="0" y2="260" x1=${i*100} x2=${i*100} stroke="#1E293B"/>`)}
+     ${LOCS.map(l=>html`<text key=${l.n} x=${(l.lng-41.2)/.5*380+10} y=${260-((l.lat-19.7)/.55*240)-18} fill="#64748B" font-size="11" text-anchor="middle">${l.n}</text>`)}
+     ${live.filter(r=>r.status!=='closed').map(r=>html`<circle key=${r.id} class=${r.sev==='حرجة'?'pulse':''} cx=${(r.lng-41.2)/.5*380+10} cy=${260-((r.lat-19.7)/.55*240)} r=${8+r.dups*2} fill=${SEVC[r.sev]} fill-opacity=".55" stroke=${SEVC[r.sev]} style=${{cursor:'pointer'}} onClick=${()=>{setSel(r.id);go(5)}}/>`)}
+    </svg></div>
+   <div class="card"><div class="font-bold mb-2">طابور الأولويات</div><div class="space-y-2 max-h-72 overflow-y-auto">${queue.map(r=>html`<div key=${r.id} onClick=${()=>{setSel(r.id);go(5)}} class="rounded-lg p-2 text-sm cursor-pointer" style=${{background:'#0B132B',borderRight:'4px solid '+SEVC[r.sev]}}>
+     <div class="flex justify-between"><b>#${r.id} ${CAT[r.cat]}</b><${Badge} c=${SEVC[r.sev]}>${r.sev}<//></div>
+     <div class="text-xs text-slate-400">${r.loc} · ${SRC[r.src]} · ${STAT[r.status]}${r.dups?' · +'+r.dups+' بلاغ مدمج':''}</div></div>`)}${!queue.length&&html`<div class="text-slate-400 text-sm">لا توجد حالات مفتوحة ✅</div>`}</div></div></div></div>`}
+
+ ${scr===5&&cur&&html`<div class="card space-y-3"><${Sel}/>
+  <div class="grid grid-cols-2 gap-2 text-xs text-center"><div>لقطة فضائية مقارنة (NDVI)<${Sat} v=${.35} seed=${cur.id}/></div><div>صورة ميدانية<${Img} r=${cur}/></div></div>
+  <div class="rounded-lg p-3" style=${{background:'#10B98115',border:'1px solid #10B981'}}><div class="font-bold mb-1" style=${{color:'#10B981'}}>✨ نبذة الذكاء الاصطناعي (AI Summary)</div><div class="whitespace-pre-line text-sm">${cur.summary}</div>
+   <div class="mt-2 flex gap-2 flex-wrap"><${Badge} c=${SEVC[cur.sev]}>${cur.sev}<//><${Badge} c="#10B981">ثقة ${cur.conf}%<//><${Badge} c="#94A3B8">${STAT[cur.status]}<//></div></div>
+  <select value=${cur.auth} onChange=${e=>upd(cur.id,r=>({...r,auth:e.target.value}))}>${AUTHS.map(a=>html`<option key=${a}>${a}</option>`)}</select>
+  <button class="btn w-full" disabled=${cur.status!=='new'} style=${{background:'#10B981',color:'#052e1c',opacity:cur.status!=='new'?.5:1}} onClick=${()=>dispatch(cur.id,cur.auth)}>${cur.status==='new'?'توجيه فوري للجهة المختصة ✓':'تم التوجيه ✓'}</button>
+  <div class="text-xs text-slate-400 space-y-1">${cur.log.map((l,i)=>html`<div key=${i}>${l.t} — ${l.x}</div>`)}</div></div>`}
+
+ ${scr===6&&html`<div class="card space-y-3"><div class="font-bold">الرصد الفضائي والإنذار المبكر — Sentinel-2</div>
+  <div class="flex items-center gap-3 text-sm"><span>خط الأساس</span><input type="range" min="0" max="100" value=${t} onChange=${e=>setT(+e.target.value)} style=${{padding:0}}/><span>الوضع الحالي</span></div>
+  <div class="grid grid-cols-2 gap-3">${SECT.map((s,i)=>{const v=s.b+(s.c-s.b)*t/100,m=s.m0+(s.m1-s.m0)*t/100,dr=1-m;return html`<div key=${s.n} class="rounded-lg p-2" style=${{background:'#0B132B'}}><div class="font-bold text-sm">${s.n}</div><${Sat} v=${v} seed=${i+3}/>
+   <div class="text-xs mt-1">NDVI <b style=${{color:v<.35?'#EF4444':'#10B981'}}>${v.toFixed(2)}</b> · مؤشر الجفاف <b style=${{color:dr>.7?'#EF4444':'#F59E0B'}}>${dr.toFixed(2)}</b></div></div>`})}</div>
+  <div class="rounded-lg p-3 text-sm" style=${{background:'#F59E0B15',border:'1px solid #F59E0B'}}>🤖 توصية استباقية: تراجع NDVI في <b>بلجرشي</b> بنسبة 37% مع ارتفاع مؤشر الجفاف؛ يُنصح بإرسال فريق استكشاف قبل تحوّل الحالة إلى خطر حريق.</div>
+  <button class="btn w-full" style=${{background:'#F59E0B',color:'#1c1200'}} onClick=${()=>{const r=mk(Math.max(...rr.current.map(x=>x.id))+1,'sat','fire',2,'عالية','dispatched',0,{auth:'الدفاع المدني',time:now(),log:[{t:now(),x:'رصد وفرز بالذكاء الاصطناعي (إنذار مبكر)'},{t:now(),x:'توجيه فريق استكشاف ومعالجة ميداني'}]});save([...rr.current,r]);setMissions([...missions,r.id]);setSel(r.id)}}>توجيه فريق استكشاف ومعالجة ميداني</button>
+  ${missions.length>0&&html`<div class="text-sm" style=${{color:'#10B981'}}>تم إنشاء مهمة استباقية #${missions[missions.length-1]} — <span class="underline cursor-pointer" onClick=${()=>go(7)}>متابعتها</span></div>`}</div>`}
+
+ ${scr===7&&cur&&html`<div class="card space-y-3"><${Sel}/>
+  <div class="font-bold">#${cur.id} — ${CAT[cur.cat]} — ${cur.loc}</div>
+  <div class="space-y-2">${[['رصد وفرز بالذكاء الاصطناعي',0],['توجيه الفريق المختص',1],['وصول الفريق للموقع',2],['إتمام المعالجة والتوثيق بصورة',3]].map(([x,i])=>{const lv={new:0,dispatched:1,arrived:2,closed:3}[cur.status];const done=i<=lv;const lg=cur.log[i];return html`<div key=${i} class="flex items-center gap-3 text-sm"><span class="w-6 h-6 rounded-full flex items-center justify-center" style=${{background:done?'#10B981':'#1E293B',color:done?'#052e1c':'#64748B'}}>${done?'✓':i+1}</span><span style=${{color:done?'#E2E8F0':'#64748B'}}>${x}</span><span class="text-xs text-slate-400">${done&&lg?lg.t:''}</span></div>`})}</div>
+  ${cur.status==='dispatched'&&html`<button class="btn" style=${{background:'#38BDF8',color:'#04202e'}} onClick=${()=>arrive(cur.id)}>تأكيد وصول الفريق للموقع</button>`}
+  ${cur.status==='arrived'&&html`<div class="space-y-2"><input type="file" accept="image/*" onChange=${e=>{const fl=e.target.files[0];if(fl)setAfter(URL.createObjectURL(fl))}}/>
+   ${after&&html`<img src=${after} class="rounded-lg" style=${{height:90}}/>`}
+   <button class="btn w-full" style=${{background:'#10B981',color:'#052e1c'}} onClick=${()=>{close(cur.id,after);setAfter(null)}}>تمت المعالجة وإغلاق البلاغ ✅</button></div>`}
+  ${cur.status==='new'&&html`<div class="text-sm text-slate-400">وجّه البلاغ أولاً من شاشة التفاصيل.</div>`}
+  ${cur.status==='closed'&&html`<div class="text-center rounded-lg p-3" style=${{background:'#10B98115',color:'#10B981'}}>✅ تم إغلاق البلاغ وتحديث المؤشرات${cur.after?html`<img src=${cur.after} class="rounded-lg mx-auto mt-2" style=${{height:90}}/>`:''}</div>`}
+  <div class="text-xs text-slate-400 space-y-1"><div class="font-bold">سجل التدقيق</div>${cur.log.map((l,i)=>html`<div key=${i}>${l.t} — ${l.x}</div>`)}</div></div>`}
+ </div></div>`;
+}
+ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(App));
+</script>
+</body>
+</html>
